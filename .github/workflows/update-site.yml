@@ -1,16 +1,12 @@
-name: Update stats and publish site
+name: Update stats
 
 on:
   schedule:
     - cron: "*/15 * * * *"   # check the spreadsheet every 15 minutes
   workflow_dispatch:          # "Run workflow" button for an instant update
-  push:
-    branches: [main]          # redeploy when you change the HTML/CSS
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: update-site
@@ -19,8 +15,6 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,41 +42,16 @@ jobs:
             git push
           fi
 
+      # Saving data.js to the repo is all it takes: GitHub Pages republishes the site
+      # from the main branch automatically whenever something is committed.
       - name: Save data.js if the stats changed
-        id: commit
         run: |
           if git diff --quiet -- data.js; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No stat changes."
           else
             git config user.name  "stats-bot"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add data.js
             git commit -m "Update stats from spreadsheet"
             git push
-            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-
-  deploy:
-    needs: update
-    # publish when stats changed, when code was pushed, or when run by hand
-    if: needs.update.outputs.changed == 'true' || github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main   # picks up the data.js commit made in the step above
-
-      - name: Collect site files
-        run: |
-          mkdir _site
-          cp index.html game.html analytics.html style.css data.js season.js _site/
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - id: deployment
-        uses: actions/deploy-pages@v4

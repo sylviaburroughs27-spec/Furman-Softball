@@ -18,12 +18,14 @@ data.js is only rewritten when the stats actually change, so the site's
 "Last updated" time reflects the last real edit.
 """
 
+import base64
 import io
 import json
 import os
 import re
 import sys
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -105,23 +107,71 @@ def _with_download_flag(url):
 
 
 def _fetch(url):
+    """Returns (bytes, final_url, status, content_type). Never raises for HTTP errors."""
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 furman-softball-site"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return resp.read(), resp.geturl()
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read(), resp.geturl(), resp.status, resp.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as e:
+        return e.read() or b"", e.geturl() or url, e.code, e.headers.get("Content-Type", "") if e.headers else ""
+    except Exception as e:
+        return b"", url, f"failed ({e.__class__.__name__})", ""
+
+
+def _share_token(url):
+    """Encodes a sharing link the way Microsoft's 'shares' API expects (u!<base64url>)."""
+    b64 = base64.urlsafe_b64encode(url.encode("utf-8")).decode("ascii").rstrip("=")
+    return "u!" + b64
+
+
+def _download_attempts(share_url):
+    """Different ways Microsoft lets you download from an 'Anyone with the link' share link."""
+    yield "share link + download=1", _with_download_flag(share_url)
+
+    # follow the short link / sharing page to its real address, then ask for the download there
+    _, final_url, _, _ = _fetch(share_url)
+    if final_url and final_url != share_url:
+        yield "redirected link + download=1", _with_download_flag(final_url)
+
+    # SharePoint / OneDrive for work or school: the built-in download page
+    host = urllib.parse.urlsplit(final_url or share_url)
+    if "sharepoint.com" in host.netloc:
+        m = re.search(r"/:x:/[a-z]/(?:personal|sites|teams)/([^/]+)/([^/?]+)", share_url) or \
+            re.search(r"/:x:/[a-z]/(?:personal|sites|teams)/([^/]+)/([^/?]+)", final_url)
+        if m:
+            site_type = "personal" if "/personal/" in (share_url + final_url) else ("teams" if "/teams/" in share_url else "sites")
+            yield "SharePoint download page", (f"https://{host.netloc}/{site_type}/{m.group(1)}"
+                                                f"/_layouts/15/download.aspx?share={m.group(2)}")
+
+    # personal OneDrive (1drv.ms / onedrive.live.com): Microsoft's public 'shares' API
+    yield "OneDrive shares API", f"https://api.onedrive.com/v1.0/shares/{_share_token(share_url)}/root/content"
 
 
 def load_excel_online(share_url):
     """Downloads an Excel workbook from a OneDrive / SharePoint 'Anyone with the link' share link."""
-    print("Downloading Excel workbook from OneDrive/SharePoint…")
-    content, _ = _fetch(_with_download_flag(share_url))
-    if not content.startswith(b"PK"):
-        # short links (1drv.ms) can drop the flag when they redirect, so retry on the final address
-        _, final_url = _fetch(share_url)
-        content, _ = _fetch(_with_download_flag(final_url))
-    if not content.startswith(b"PK"):
-        sys.exit("Error: OneDrive/SharePoint didn't return the workbook. Make sure the share link is "
-                 "'Anyone with the link can view' (not 'People in your organization').")
-    return pd.read_excel(io.BytesIO(content), sheet_name=None, header=None)
+    host = urllib.parse.urlsplit(share_url).netloc or "(not a web address)"
+    print(f"Downloading Excel workbook from {host}…")
+    if not share_url.lower().startswith("http"):
+        sys.exit("Error: EXCEL_URL doesn't look like a link. Paste the whole link, starting with https://")
+
+    report = []
+    for label, url in _download_attempts(share_url):
+        content, final_url, status, ctype = _fetch(url)
+        if content.startswith(b"PK"):          # a real .xlsx file is a zip, which starts with "PK"
+            print(f"  ✓ got the workbook ({label})")
+            return pd.read_excel(io.BytesIO(content), sheet_name=None, header=None)
+        landed = urllib.parse.urlsplit(final_url).netloc
+        kind = "a sign-in page" if "login." in landed or "signin" in final_url.lower() else (ctype.split(";")[0] or "nothing")
+        report.append(f"  ✗ {label}: HTTP {status}, got {kind} from {landed}")
+
+    print("\n".join(report))
+    signin = any("sign-in" in r for r in report)
+    sys.exit("Error: couldn't download the workbook from OneDrive/SharePoint.\n" +
+             ("Microsoft asked for a sign-in, so the link isn't public. Set the link to 'Anyone with the link "
+              "can view'. If that option is greyed out, Furman's settings block it; use a personal OneDrive "
+              "or Google Sheets instead." if signin else
+              "Check the link opens in a private/incognito window without signing in, then send the lines "
+              "above to whoever set this up."))
 
 
 def load_workbook():

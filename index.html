@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Furman Softball 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <div class="furman-badge"><img src="https://a.espncdn.com/i/teamlogos/ncaa/500/231.png" alt="Furman" style="width:38px;height:38px;object-fit:contain;"></div>
+        <div>
+          <p class="eyebrow">Furman University Paladins</p>
+          <h1 class="site-title">SOFTBALL <span class="year">2026</span></h1>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+        <div class="season-summary" id="season-summary"></div>
+        <a href="analytics.html" style="font-family:var(--font-display);font-size:1rem;background:rgba(255,255,255,0.15);color:#fff;text-decoration:none;padding:0.5rem 1rem;border-radius:8px;border:1px solid rgba(255,255,255,0.25);letter-spacing:0.05em;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.25)'" onmouseout="this.style.background='rgba(255,255,255,0.15)'">📊 ANALYTICS</a>
+      </div>
+    </div>
+  </header>
+  <main class="main-content">
+    <div class="section-label" style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;"><span>Season Schedule &amp; Results</span><span id="last-updated" style="text-transform:none;letter-spacing:0;font-weight:500;"></span></div>
+    <div class="game-grid" id="game-grid"></div>
+  </main>
+  <script src="data.js"></script>
+  <script src="season.js"></script>
+  <script>
+    // season year + last-updated stamp come from data.js (written by the converter)
+    (function applySeason() {
+      const yr = (typeof SEASON !== 'undefined') ? SEASON : '';
+      document.querySelectorAll('.year').forEach(el => el.textContent = yr);
+      document.title = document.title.replace(/\b20\d\d\b/, yr);
+      const lu = document.getElementById('last-updated');
+      if (lu && typeof LAST_UPDATED !== 'undefined') {
+        const d = new Date(LAST_UPDATED);
+        lu.textContent = 'Stats last updated ' + d.toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+      }
+    })();
+
+    function buildSummary() {
+      const played = GAMES.filter(g => g.has_data);
+      const wins   = played.filter(g => g.furman_score !== null && g.opp_score !== null && g.furman_score > g.opp_score).length;
+      const losses = played.filter(g => g.furman_score !== null && g.opp_score !== null && g.furman_score < g.opp_score).length;
+      document.getElementById('season-summary').innerHTML = `
+        <div class="sum-item"><span class="sum-val">${played.length}</span><span class="sum-lbl">Played</span></div>
+        <div class="sum-item"><span class="sum-val purple">${wins}</span><span class="sum-lbl">Wins</span></div>
+        <div class="sum-item"><span class="sum-val gray">${losses}</span><span class="sum-lbl">Losses</span></div>
+      `;
+    }
+    function buildGrid() {
+      const grid = document.getElementById('game-grid');
+      if (!GAMES.length) {
+        grid.outerHTML = `<div class="score-placeholder" style="padding:3rem 1rem;font-size:0.95rem;">The ${typeof SEASON!=='undefined'?SEASON+' ':''}schedule is coming soon. Games will appear here as they're added to the stats sheet.</div>`;
+        return;
+      }
+      GAMES.forEach((game, i) => {
+        const hasScore = game.furman_score !== null && game.opp_score !== null;
+        const win  = hasScore && game.furman_score > game.opp_score;
+        const loss = hasScore && game.furman_score < game.opp_score;
+        let badge = '';
+        if (hasScore)           badge = `<span class="result-badge ${win?'win':'loss'}">${win?'W':'L'}</span>`;
+        else if (game.has_data) badge = `<span class="result-badge played">Played</span>`;
+        else                    badge = `<span class="result-badge upcoming">Upcoming</span>`;
+        const scoreHtml = hasScore
+          ? `<div class="score-box">
+               <div class="score-team"><span class="score-name">Furman</span><span class="score-num ${win?'score-win':''}">${game.furman_score}</span></div>
+               <div class="score-divider">–</div>
+               <div class="score-team"><span class="score-name">${game.school}</span><span class="score-num ${loss?'score-win':''}">${game.opp_score}</span></div>
+             </div>`
+          : `<div class="score-placeholder">${game.has_data?'Score not recorded':'Upcoming'}</div>`;
+        const logoEl   = game.logo_url ? `<img class="opp-logo" src="${game.logo_url}" alt="${game.school}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : '';
+        const fallback = `<div class="opp-logo-fallback" ${game.logo_url?'style="display:none"':''}>${game.school.charAt(0)}</div>`;
+        const card = document.createElement('a');
+        card.className = `game-card${!game.has_data?' upcoming':''}`;
+        card.href = withSeason(`game.html?id=${game.id}`);
+        card.innerHTML = `
+          <div class="card-top">
+            <div class="card-meta"><span class="game-label">Game ${i+1}</span><span class="week-label">Wk ${game.week}</span></div>
+            ${badge}
+          </div>
+          <div class="card-body">
+            <div class="logo-wrap">${logoEl}${fallback}</div>
+            <div class="opp-info"><span class="vs-label">vs</span><span class="opp-name">${game.school}</span></div>
+          </div>
+          <div class="card-bottom">${scoreHtml}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+    buildSummary();
+    buildGrid();
+  </script>
+</body>
+</html>

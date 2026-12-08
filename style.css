@@ -1,0 +1,141 @@
+:root {
+  --purple:       #582c83;
+  --purple-light: #f0eaf8;
+  --purple-mid:   #e2d4f0;
+  --bg:           #f5f6f9;
+  --surface:      #ffffff;
+  --border:       #e0e2ea;
+  --text:         #1a1a2e;
+  --text-muted:   #6b6f85;
+  --pass:         #1d8a4e;
+  --pass-bg:      #e8f7ef;
+  --fail:         #c0392b;
+  --fail-bg:      #fdecea;
+  --radius:       12px;
+  --shadow:       0 2px 8px rgba(88,44,131,0.08);
+  --shadow-hover: 0 6px 20px rgba(88,44,131,0.15);
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-body:    'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-body); background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+
+.site-header { background: var(--purple); padding: 1.75rem 1.5rem; box-shadow: 0 4px 12px rgba(88,44,131,0.25); }
+.header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; }
+.header-brand { display: flex; align-items: center; gap: 1rem; }
+.furman-badge { width: 52px; height: 52px; background: #fff; color: var(--purple); font-family: var(--font-display); font-size: 1.9rem; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 600; display: block; margin-bottom: 0.1rem; }
+.site-title { font-family: var(--font-display); font-size: clamp(1.8rem,4vw,2.8rem); color: #fff; line-height: 1; }
+.site-title .year { color: rgba(255,255,255,0.6); }
+.season-summary { display: flex; gap: 1.5rem; }
+.sum-item { display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.12); border-radius: 8px; padding: 0.5rem 1rem; min-width: 64px; }
+.sum-val { font-family: var(--font-display); font-size: 1.7rem; line-height: 1; color: #fff; }
+.sum-val.purple { color: #c9b3e8; }
+.sum-val.gray { color: rgba(255,255,255,0.5); }
+.sum-lbl { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.6); font-weight: 600; margin-top: 0.1rem; }
+
+.main-content { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.section-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-muted); font-weight: 700; margin-bottom: 1rem; }
+
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+.game-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 0.75rem; box-shadow: var(--shadow); transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.game-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); border-color: var(--purple); }
+.game-card.upcoming { opacity: 0.55; }
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.card-meta { display: flex; flex-direction: column; gap: 1px; }
+.game-label { font-size: 0.8rem; font-weight: 700; color: var(--purple); }
+.week-label { font-size: 0.68rem; color: var(--text-muted); }
+.result-badge { font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px; }
+.result-badge.win      { background: var(--pass-bg); color: var(--pass); }
+.result-badge.loss     { background: var(--fail-bg); color: var(--fail); }
+.result-badge.played   { background: var(--purple-light); color: var(--purple); }
+.result-badge.upcoming { background: #f0f0f5; color: var(--text-muted); }
+.card-body { display: flex; align-items: center; gap: 0.75rem; }
+.logo-wrap { flex-shrink: 0; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+.opp-logo { width: 52px; height: 52px; object-fit: contain; }
+.opp-logo-fallback { width: 52px; height: 52px; background: var(--purple-light); color: var(--purple); font-family: var(--font-display); font-size: 1.5rem; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.opp-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.vs-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); font-weight: 600; }
+.opp-name { font-weight: 700; font-size: 0.95rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-bottom { border-top: 1px solid var(--border); padding-top: 0.65rem; }
+.score-box { display: flex; align-items: center; gap: 0.5rem; }
+.score-team { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.score-name { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.score-num { font-family: var(--font-display); font-size: 1.6rem; line-height: 1; color: var(--text-muted); }
+.score-num.score-win { color: var(--text); }
+.score-divider { font-family: var(--font-display); font-size: 1.2rem; color: var(--border); }
+.score-placeholder { font-size: 0.75rem; color: var(--text-muted); font-style: italic; text-align: center; }
+
+.site-header.compact { padding: 1rem 1.5rem; }
+.back-link { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 0.8rem; font-weight: 600; display: block; margin-bottom: 0.35rem; }
+.back-link:hover { color: white; }
+.detail-page { padding-top: 1.75rem; }
+.game-nav { display: flex; justify-content: space-between; margin-bottom: 1.5rem; gap: 1rem; }
+.nav-btn { color: var(--purple); text-decoration: none; font-size: 0.8rem; font-weight: 600; padding: 0.4rem 0.8rem; border: 1px solid var(--purple-mid); border-radius: 6px; background: var(--surface); transition: background 0.15s; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-btn:hover { background: var(--purple-light); border-color: var(--purple); }
+
+.game-hero { background: var(--purple); border-radius: var(--radius); padding: 1.75rem; margin-bottom: 1.5rem; color: white; }
+.game-meta-detail { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.15em; color: rgba(255,255,255,0.6); font-weight: 600; margin-bottom: 0.25rem; }
+.game-title-detail { font-family: var(--font-display); font-size: clamp(1.8rem,5vw,3rem); line-height: 1; margin-bottom: 0.25rem; }
+.game-score-detail { font-family: var(--font-display); font-size: 1.2rem; color: rgba(255,255,255,0.8); }
+.upcoming-note { color: rgba(255,255,255,0.65); }
+
+.sections-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.detail-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
+.section-title-detail { font-family: var(--font-display); font-size: 1.15rem; color: var(--purple); margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--purple-light); }
+
+.stat-row { margin-bottom: 1.1rem; }
+.stat-label { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.2rem; font-size: 0.83rem; font-weight: 600; }
+.goal-tag { margin-left: auto; font-size: 0.67rem; color: var(--text-muted); background: var(--bg); padding: 0.1rem 0.4rem; border-radius: 3px; }
+.stat-data { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.35rem; }
+.stat-val { font-family: var(--font-display); font-size: 1.6rem; line-height: 1; }
+.stat-val.pass-text { color: var(--pass); }
+.stat-val.fail-text { color: var(--fail); }
+.stat-raw { font-size: 0.72rem; color: var(--text-muted); }
+.avg-tag { font-size: 0.7rem; color: var(--text-muted); margin-left: auto; }
+.icon { font-size: 0.85rem; flex-shrink: 0; width: 1.1rem; text-align: center; }
+.pass-icon { color: var(--pass); } .fail-icon { color: var(--fail); } .na-icon { color: var(--text-muted); }
+.bar-track { position: relative; height: 6px; background: var(--bg); border-radius: 3px; overflow: visible; }
+.bar-fill { height: 100%; border-radius: 3px; }
+.bar-pass { background: var(--pass); } .bar-fail { background: var(--fail); }
+.bar-goal { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--purple); border-radius: 1px; }
+.bar-avg  { position: absolute; top: -3px; width: 2px; height: 12px; background: rgba(0,0,0,0.2); border-radius: 1px; }
+.legend-row { display: flex; gap: 1rem; margin-bottom: 0.6rem; font-size: 0.65rem; color: var(--text-muted); }
+.legend-item { display: flex; align-items: center; gap: 0.3rem; }
+.bar-goal-legend { display: inline-block; width: 2px; height: 10px; background: var(--purple); border-radius: 1px; }
+.bar-avg-legend  { display: inline-block; width: 2px; height: 10px; background: rgba(0,0,0,0.2); border-radius: 1px; }
+
+.def-goal-row { display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0; border-bottom: 1px solid var(--border); }
+.def-goal-row:last-child { border-bottom: none; }
+.def-goal-label { font-size: 0.83rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; }
+.def-goal-right { display: flex; align-items: center; gap: 0.6rem; }
+.def-goal-val { font-family: var(--font-display); font-size: 1.5rem; line-height: 1; }
+.def-goal-val.pass-text { color: var(--pass); }
+.def-goal-val.fail-text { color: var(--fail); }
+.def-goal-target { font-size: 0.67rem; color: var(--text-muted); background: var(--bg); padding: 0.1rem 0.4rem; border-radius: 3px; }
+
+.cmp-table { width: 100%; border-collapse: collapse; }
+.cmp-table th { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); font-weight: 700; padding-bottom: 0.5rem; }
+.cmp-table th.r { text-align: right; }
+.cmp-table th.l { text-align: left; }
+.cmp-table td { padding: 0.45rem 0; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.cmp-table tr:last-child td { border-bottom: none; }
+.cmp-label { font-size: 0.8rem; font-weight: 600; text-align: center; padding: 0 0.5rem; color: var(--text-muted); }
+.cmp-val { font-family: var(--font-display); font-size: 1.4rem; line-height: 1; }
+.cmp-val.r { text-align: right; }
+.cmp-val.l { text-align: left; }
+.cmp-val.better { color: var(--pass); }
+.cmp-val.worse  { color: var(--fail); }
+.cmp-val.neutral { color: var(--text-muted); }
+.cmp-yes { color: var(--pass); font-weight: 700; font-size: 0.85rem; }
+.cmp-no  { color: var(--fail); font-weight: 700; font-size: 0.85rem; }
+
+.babip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.babip-item { text-align: center; background: var(--bg); border-radius: 8px; padding: 0.75rem; }
+.babip-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); font-weight: 700; }
+.babip-val { font-family: var(--font-display); font-size: 1.8rem; color: var(--purple); margin-top: 0.1rem; }
+
+.full-width { grid-column: 1 / -1; }
+
+@media (max-width: 860px) { .sections-grid { grid-template-columns: 1fr; } .full-width { grid-column: 1; } }
+@media (max-width: 600px) { .game-grid { grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); } .season-summary { gap: 0.75rem; } }

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Game Details — Furman Softball 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+  <header class="site-header compact">
+    <div class="header-inner">
+      <div class="header-brand">
+        <div class="furman-badge"><img src="https://a.espncdn.com/i/teamlogos/ncaa/500/231.png" alt="Furman" style="width:38px;height:38px;object-fit:contain;"></div>
+        <div>
+          <a href="index.html" class="back-link">← Back to All Games</a>
+          <h1 class="site-title">SOFTBALL <span class="year">2026</span></h1>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="main-content detail-page">
+    <div id="detail-content"></div>
+  </main>
+  <script src="data.js"></script>
+  <script src="season.js"></script>
+  <script>
+    // season year + last-updated stamp come from data.js (written by the converter)
+    (function applySeason() {
+      const yr = (typeof SEASON !== 'undefined') ? SEASON : '';
+      document.querySelectorAll('.year').forEach(el => el.textContent = yr);
+      document.title = document.title.replace(/\b20\d\d\b/, yr);
+      const lu = document.getElementById('last-updated');
+      if (lu && typeof LAST_UPDATED !== 'undefined') {
+        const d = new Date(LAST_UPDATED);
+        lu.textContent = 'Stats last updated ' + d.toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+      }
+    })();
+
+    function getParam(n) { return new URLSearchParams(window.location.search).get(n); }
+ 
+    function computeAverages() {
+      const p = GAMES.filter(g => g.has_data);
+      const avg = k => { const v = p.map(g=>g[k]).filter(x=>x!==null&&x!==undefined); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+      return { quality_pa_pct: avg('quality_pa_pct'), leadoff_ob_pct: avg('leadoff_ob_pct'), two_strike_pct: avg('two_strike_pct'), risp_pct: avg('risp_pct'), first_pitch_strike_pct: avg('first_pitch_strike_pct'), strike_pct: avg('strike_pct'), leadoff_outs: avg('leadoff_outs'), innings_123: avg('innings_123') };
+    }
+ 
+    const metIcon = m => m===true?'<span class="icon pass-icon">✓</span>':m===false?'<span class="icon fail-icon">✗</span>':'<span class="icon na-icon">—</span>';
+ 
+    function pctBar(pct, threshold, avgPct) {
+      if (pct===null) return '';
+      const met = threshold ? pct>=threshold : true;
+      return `<div class="bar-track">
+        <div class="bar-fill ${met?'bar-pass':'bar-fail'}" style="width:${Math.min(pct,100)}%"></div>
+        ${avgPct!==null?`<div class="bar-avg" style="left:${Math.min(avgPct,100)}%"></div>`:''}
+        ${threshold?`<div class="bar-goal" style="left:${Math.min(threshold,100)}%"></div>`:''}
+      </div>`;
+    }
+ 
+    function statRow(label, pct, threshold, raw, avgPct) {
+      const met = threshold!==null ? (pct!==null?pct>=threshold:null) : null;
+      return `<div class="stat-row">
+        <div class="stat-label">
+          ${met!==null?metIcon(met):''}
+          <span>${label}</span>
+          ${threshold?`<span class="goal-tag">Goal: ${threshold}%</span>`:''}
+        </div>
+        <div class="stat-data">
+          <span class="stat-val ${met===true?'pass-text':met===false?'fail-text':''}">${pct!==null?pct.toFixed(1)+'%':'—'}</span>
+          ${raw?`<span class="stat-raw">${raw}</span>`:''}
+          ${avgPct!==null?`<span class="avg-tag">Season avg: ${avgPct.toFixed(1)}%</span>`:''}
+        </div>
+        ${pct!==null?pctBar(pct,threshold,avgPct):''}
+      </div>`;
+    }
+ 
+    function defStatRow(label, val, goal, avgVal, higherIsBetter) {
+      const met = val!==null ? (higherIsBetter ? val>=goal : val<=goal) : null;
+      // Scale bar: use goal*1.5 as the 100% width so there's room to exceed goal
+      const scale = goal * 1.5;
+      const barPct = val!==null ? Math.min(val / scale * 100, 100) : null;
+      const goalPct = Math.min(goal / scale * 100, 100);
+      const avgPct  = avgVal!==null ? Math.min(avgVal / scale * 100, 100) : null;
+      const bar = val!==null ? `<div class="bar-track">
+        <div class="bar-fill ${met?'bar-pass':'bar-fail'}" style="width:${barPct}%"></div>
+        ${avgPct!==null?`<div class="bar-avg" style="left:${avgPct}%"></div>`:''}
+        <div class="bar-goal" style="left:${goalPct}%"></div>
+      </div>` : '';
+      return `<div class="stat-row">
+        <div class="stat-label">
+          ${metIcon(met)}
+          <span>${label}</span>
+          <span class="goal-tag">Goal: ${higherIsBetter?'≥':'≤'}${goal}</span>
+        </div>
+        <div class="stat-data">
+          <span class="stat-val ${met===true?'pass-text':met===false?'fail-text':''}">${val!==null?val:'—'}</span>
+          ${avgVal!==null?`<span class="avg-tag">Season avg: ${avgVal.toFixed(1)}</span>`:''}
+        </div>
+        ${bar}
+      </div>`;
+    }
+ 
+    function cmpRow(label, furmanVal, oppVal, furmanName, oppName, lowerIsBetter) {
+      const f = furmanVal !== null ? furmanVal : '—';
+      const o = oppVal    !== null ? oppVal    : '—';
+      let fClass = 'neutral', oClass = 'neutral';
+      if (furmanVal !== null && oppVal !== null) {
+        const furmanBetter = lowerIsBetter ? furmanVal < oppVal : furmanVal > oppVal;
+        const oppBetter    = lowerIsBetter ? oppVal < furmanVal : oppVal > furmanVal;
+        fClass = furmanBetter ? 'better' : oppBetter ? 'worse' : 'neutral';
+        oClass = oppBetter    ? 'better' : furmanBetter ? 'worse' : 'neutral';
+      }
+      return `<tr>
+        <td class="cmp-val r ${fClass}">${f}</td>
+        <td class="cmp-label">${label}</td>
+        <td class="cmp-val l ${oClass}">${o}</td>
+      </tr>`;
+    }
+ 
+    function cmpYesNoRow(label, furmanVal, oppVal) {
+      const fYes = furmanVal && furmanVal.toLowerCase()==='yes';
+      const oYes = oppVal    && oppVal.toLowerCase()==='yes';
+      return `<tr>
+        <td style="text-align:right">${furmanVal!==null?`<span class="${fYes?'cmp-yes':'cmp-no'}">${fYes?'Yes':'No'}</span>`:'—'}</td>
+        <td class="cmp-label">${label}</td>
+        <td style="text-align:left">${oppVal!==null?`<span class="${oYes?'cmp-yes':'cmp-no'}">${oYes?'Yes':'No'}</span>`:'—'}</td>
+      </tr>`;
+    }
+ 
+    function render() {
+      const id   = parseInt(getParam('id'));
+      const game = GAMES[id];
+      if (!game) { document.getElementById('detail-content').innerHTML='<p>Game not found.</p>'; return; }
+      document.title = `vs ${game.school} — Furman Softball ${typeof SEASON!=='undefined'?SEASON:''}`;
+ 
+      const avgs = computeAverages();
+      const prev = id>0 ? GAMES[id-1] : null;
+      const next = id<GAMES.length-1 ? GAMES[id+1] : null;
+ 
+      const nav = `<div class="game-nav">
+        ${prev?`<a href="${withSeason(`game.html?id=${prev.id}`)}" class="nav-btn">← G${prev.id+1} ${prev.school}</a>`:'<span></span>'}
+        ${next?`<a href="${withSeason(`game.html?id=${next.id}`)}" class="nav-btn">G${next.id+1} ${next.school} →</a>`:'<span></span>'}
+      </div>`;
+ 
+      const hasScore = game.furman_score!==null && game.opp_score!==null;
+      const win = hasScore && game.furman_score > game.opp_score;
+ 
+      const hero = `<div class="game-hero">
+        <div class="game-meta-detail">Week ${game.week} · Game ${id+1}</div>
+        <h2 class="game-title-detail">vs ${game.school}</h2>
+        ${hasScore?`<div class="game-score-detail">Furman ${game.furman_score} – ${game.school} ${game.opp_score} &nbsp; ${win?'✓ Win':'Loss'}</div>`:''}
+        ${!game.has_data?'<p class="upcoming-note">This game has not been played yet.</p>':''}
+      </div>`;
+ 
+      if (!game.has_data) {
+        document.getElementById('detail-content').innerHTML = nav + hero;
+        return;
+      }
+ 
+      const hasComparison = game.furman_extra_60s !== null;
+      // the opponent scored first exactly when Furman didn't
+      const sf = game.score_first ? game.score_first.toLowerCase() : null;
+      const scoreFirstOpp = sf === 'yes' ? 'no' : sf === 'no' ? 'yes' : null;
+ 
+      const compSection = `
+        <section class="detail-section full-width">
+          <h3 class="section-title-detail">Furman vs ${game.school} — Comparison</h3>
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th class="r">Furman</th>
+                <th style="text-align:center">Stat</th>
+                <th class="l">${game.school}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${hasComparison ? cmpRow('Extra 60s', game.furman_extra_60s, game.opp_extra_60s, 'Furman', game.school, false) : ''}
+              ${hasComparison ? cmpRow('Runs off Extra 60s', game.furman_runs_60s, game.opp_runs_60s, 'Furman', game.school, false) : ''}
+              ${hasComparison ? cmpRow('Stolen Bases', game.furman_sb, game.opp_sb, 'Furman', game.school, false) : ''}
+              ${hasComparison ? cmpRow('Big Innings', game.furman_big_innings, game.opp_big_innings, 'Furman', game.school, false) : ''}
+              ${cmpYesNoRow('Scored First', game.score_first, scoreFirstOpp)}
+              ${cmpRow('BABIP', game.furman_babip ? parseFloat(game.furman_babip) : null, game.opp_babip ? parseFloat(game.opp_babip) : null, 'Furman', game.school, false)}
+            </tbody>
+          </table>
+        </section>`;
+ 
+      document.getElementById('detail-content').innerHTML = `
+        ${nav}
+        ${hero}
+        <div class="sections-grid">
+ 
+          <section class="detail-section">
+            <h3 class="section-title-detail">Offensive Goals</h3>
+            <div class="legend-row">
+              <span class="legend-item"><span class="bar-goal-legend"></span> Goal</span>
+              <span class="legend-item"><span class="bar-avg-legend"></span> Season Avg</span>
+            </div>
+            ${statRow('Quality PA',      game.quality_pa_pct, 50,   game.quality_pa_raw, avgs.quality_pa_pct)}
+            ${statRow('Leadoff On Base', game.leadoff_ob_pct, 57,   game.leadoff_ob_raw, avgs.leadoff_ob_pct)}
+            ${statRow('2-Strike Wins',   game.two_strike_pct, null, game.two_strike_raw, avgs.two_strike_pct)}
+            ${statRow('RISP Success',    game.risp_pct,       null, game.risp_raw,       avgs.risp_pct)}
+          </section>
+ 
+          <section class="detail-section">
+            <h3 class="section-title-detail">Defensive Goals</h3>
+            <div class="legend-row">
+              <span class="legend-item"><span class="bar-goal-legend"></span> Goal</span>
+              <span class="legend-item"><span class="bar-avg-legend"></span> Season Avg</span>
+            </div>
+            ${defStatRow('Leadoff Outs',        game.leadoff_outs,           5,  avgs.leadoff_outs,           true)}
+            ${defStatRow('1-2-3 Innings',       game.innings_123,            4,  avgs.innings_123,            true)}
+            ${statRow('1st Pitch Strike %',     game.first_pitch_strike_pct, 70, null, avgs.first_pitch_strike_pct)}
+            ${statRow('Strike %',               game.strike_pct,             65, null, avgs.strike_pct)}
+          </section>
+ 
+          ${compSection}
+ 
+        </div>`;
+    }
+ 
+    render();
+  </script>
+</body>
+</html>

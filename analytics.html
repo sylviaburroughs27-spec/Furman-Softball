@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Season Analytics — Furman Softball 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── Tab nav ── */
+    .tab-bar { display: flex; gap: 0.5rem; margin-bottom: 1.75rem; flex-wrap: wrap; }
+    .tab-btn {
+      font-family: var(--font-body); font-size: 0.8rem; font-weight: 700;
+      padding: 0.45rem 1rem; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-muted); cursor: pointer;
+      transition: all 0.15s; letter-spacing: 0.03em;
+    }
+    .tab-btn:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-light); }
+    .tab-btn.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Summary cards ── */
+    .summary-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 1rem; margin-bottom: 1.75rem; }
+    .sum-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: var(--shadow); }
+    .sum-card-label { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-muted); font-weight: 700; margin-bottom: 0.3rem; }
+    .sum-card-val { font-family: var(--font-display); font-size: 2rem; line-height: 1; color: var(--text); }
+    .sum-card-val.good { color: var(--pass); }
+    .sum-card-val.bad  { color: var(--fail); }
+    .sum-card-val.purple { color: var(--purple); }
+    .sum-card-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.2rem; }
+
+    /* ── Chart cards ── */
+    .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.75rem; }
+    .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
+    .chart-card.full { grid-column: 1 / -1; }
+    .chart-title { font-family: var(--font-display); font-size: 1.1rem; color: var(--purple); margin-bottom: 0.25rem; }
+    .chart-sub { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 1rem; }
+    canvas { width: 100% !important; display: block; }
+
+    /* ── Goal tracker ── */
+    .goal-tracker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.75rem; }
+    .goal-tracker-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
+    .goal-stat-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--purple-light); }
+    .goal-stat-name { font-family: var(--font-display); font-size: 1.1rem; color: var(--purple); }
+    .goal-stat-pct { font-family: var(--font-display); font-size: 1.5rem; }
+    .goal-stat-pct.good { color: var(--pass); }
+    .goal-stat-pct.bad  { color: var(--fail); }
+    .goal-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+    .goal-dot {
+      width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.6rem; font-weight: 700; cursor: default;
+      transition: transform 0.1s;
+      position: relative;
+    }
+    .goal-dot:hover { transform: scale(1.25); z-index: 1; }
+    .goal-dot.met  { background: var(--pass-bg); color: var(--pass); }
+    .goal-dot.miss { background: var(--fail-bg); color: var(--fail); }
+    .goal-dot.na   { background: var(--bg); color: var(--text-muted); }
+    .goal-dot-tooltip {
+      display: none; position: absolute; bottom: calc(100% + 4px); left: 50%;
+      transform: translateX(-50%); background: var(--text); color: #fff;
+      font-size: 0.62rem; padding: 3px 6px; border-radius: 4px; white-space: nowrap;
+      pointer-events: none; z-index: 10;
+    }
+    .goal-dot:hover .goal-dot-tooltip { display: block; }
+    .goal-legend { display: flex; gap: 0.75rem; margin-top: 0.6rem; font-size: 0.65rem; color: var(--text-muted); }
+    .goal-legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 3px; vertical-align: middle; }
+
+    /* ── Win/Loss comparison ── */
+    .wl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.75rem; }
+    .wl-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
+    .wl-card.full { grid-column: 1 / -1; }
+    .wl-table { width: 100%; border-collapse: collapse; }
+    .wl-table th { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); font-weight: 700; padding-bottom: 0.5rem; }
+    .wl-table th.r { text-align: right; }
+    .wl-table th.l { text-align: left; }
+    .wl-table td { padding: 0.5rem 0; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 0.83rem; }
+    .wl-table tr:last-child td { border-bottom: none; }
+    .wl-stat-name { font-weight: 600; color: var(--text); }
+    .wl-val { font-family: var(--font-display); font-size: 1.4rem; line-height: 1; }
+    .wl-val.r { text-align: right; }
+    .wl-val.l { text-align: left; }
+    .wl-val.win-better  { color: var(--pass); }
+    .wl-val.loss-better { color: var(--fail); }
+    .wl-val.neutral { color: var(--text-muted); }
+    .wl-center { text-align: center; font-size: 0.75rem; color: var(--text-muted); font-weight: 600; padding: 0 0.5rem; }
+
+    @media (max-width: 700px) {
+      .chart-grid, .goal-tracker-grid, .wl-grid { grid-template-columns: 1fr; }
+      .chart-card.full, .wl-card.full { grid-column: 1; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header compact">
+    <div class="header-inner">
+      <div class="header-brand">
+        <div class="furman-badge"><img src="https://a.espncdn.com/i/teamlogos/ncaa/500/231.png" alt="Furman" style="width:38px;height:38px;object-fit:contain;"></div>
+        <div>
+          <a href="index.html" class="back-link">← Back to All Games</a>
+          <h1 class="site-title">SOFTBALL <span class="year">2026</span></h1>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content detail-page">
+    <div class="section-label">Season Analytics</div>
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="trends">Trends</button>
+      <button class="tab-btn" data-tab="goals">Goal Tracker</button>
+      <button class="tab-btn" data-tab="winloss">Win / Loss</button>
+    </div>
+
+    <!-- OVERVIEW TAB -->
+    <div class="tab-panel active" id="tab-overview">
+      <div class="summary-cards" id="overview-cards"></div>
+      <div class="chart-grid">
+        <div class="chart-card full">
+          <div class="chart-title">Goals Met Per Game</div>
+          <div class="chart-sub">Number of goals achieved each game (out of 6 tracked goals)</div>
+          <canvas id="chart-goals-per-game" height="160"></canvas>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">Offensive Goal Rates</div>
+          <div class="chart-sub">% of games each goal was met</div>
+          <canvas id="chart-off-rates" height="200"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Defensive & Pitching Goal Rates</div>
+          <div class="chart-sub">% of games each goal was met</div>
+          <canvas id="chart-def-rates" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRENDS TAB -->
+    <div class="tab-panel" id="tab-trends">
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">Quality PA %</div>
+          <div class="chart-sub">Goal: ≥50% &nbsp;·&nbsp; Game by game</div>
+          <canvas id="chart-quality-pa" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Leadoff On Base %</div>
+          <div class="chart-sub">Goal: ≥57% &nbsp;·&nbsp; Game by game</div>
+          <canvas id="chart-leadoff-ob" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">2-Strike Wins %</div>
+          <div class="chart-sub">Season trend (no goal)</div>
+          <canvas id="chart-two-strike" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">RISP Success %</div>
+          <div class="chart-sub">Season trend (no goal)</div>
+          <canvas id="chart-risp" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">1st Pitch Strike %</div>
+          <div class="chart-sub">Goal: ≥70% &nbsp;·&nbsp; Game by game</div>
+          <canvas id="chart-fps" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Strike %</div>
+          <div class="chart-sub">Goal: ≥65% &nbsp;·&nbsp; Game by game</div>
+          <canvas id="chart-strike" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Leadoff Outs</div>
+          <div class="chart-sub">Goal: ≥5 &nbsp;·&nbsp; Game by game</div>
+          <canvas id="chart-leadoff-outs" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">1-2-3 Innings</div>
+          <div class="chart-sub">Goal: ≥4 &nbsp;·&nbsp; Game by game</div>
+          <canvas id="chart-innings123" height="180"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- GOAL TRACKER TAB -->
+    <div class="tab-panel" id="tab-goals">
+      <div class="goal-tracker-grid" id="goal-tracker-grid"></div>
+    </div>
+
+    <!-- WIN/LOSS TAB -->
+    <div class="tab-panel" id="tab-winloss">
+      <div class="summary-cards" id="wl-summary-cards"></div>
+      <div class="wl-grid">
+        <div class="wl-card full">
+          <div class="chart-title" style="margin-bottom:0.25rem">Stat Averages: Wins vs Losses</div>
+          <div class="chart-sub">How key stats differ between won and lost games</div>
+          <table class="wl-table">
+            <thead>
+              <tr>
+                <th class="r" style="color:var(--pass)">Wins</th>
+                <th style="text-align:center">Stat</th>
+                <th class="l" style="color:var(--fail)">Losses</th>
+              </tr>
+            </thead>
+            <tbody id="wl-table-body"></tbody>
+          </table>
+        </div>
+        <div class="wl-card full">
+          <div class="chart-title" style="margin-bottom:0.25rem">Goals Met: Wins vs Losses</div>
+          <div class="chart-sub">Average number of goals met per game</div>
+          <canvas id="chart-wl-goals" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="season.js"></script>
+  <script>
+    // season year + last-updated stamp come from data.js (written by the converter)
+    (function applySeason() {
+      const yr = (typeof SEASON !== 'undefined') ? SEASON : '';
+      document.querySelectorAll('.year').forEach(el => el.textContent = yr);
+      document.title = document.title.replace(/\b20\d\d\b/, yr);
+      const lu = document.getElementById('last-updated');
+      if (lu && typeof LAST_UPDATED !== 'undefined') {
+        const d = new Date(LAST_UPDATED);
+        lu.textContent = 'Stats last updated ' + d.toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+      }
+    })();
+
+    // ── Data helpers ──────────────────────────────────────────────────────────
+    const played = GAMES.filter(g => g.has_data);
+    const wins   = played.filter(g => g.furman_score !== null && g.opp_score !== null && g.furman_score > g.opp_score);
+    const losses = played.filter(g => g.furman_score !== null && g.opp_score !== null && g.furman_score < g.opp_score);
+
+    const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+    const pct = (n,d) => d ? Math.round(n/d*100) : 0;
+
+    const GOALS = [
+      { key: 'quality_pa_pct',        label: 'Quality PA',        threshold: 50,  isCount: false, higherBetter: true },
+      { key: 'leadoff_ob_pct',         label: 'Leadoff OB',        threshold: 57,  isCount: false, higherBetter: true },
+      { key: 'first_pitch_strike_pct', label: '1st Pitch Strike',  threshold: 70,  isCount: false, higherBetter: true },
+      { key: 'strike_pct',             label: 'Strike %',          threshold: 65,  isCount: false, higherBetter: true },
+      { key: 'leadoff_outs',           label: 'Leadoff Outs',      threshold: 5,   isCount: true,  higherBetter: true },
+      { key: 'innings_123',            label: '1-2-3 Innings',     threshold: 4,   isCount: true,  higherBetter: true },
+    ];
+
+    function metGoal(game, goal) {
+      const v = game[goal.key];
+      if (v === null || v === undefined) return null;
+      return goal.higherBetter ? v >= goal.threshold : v <= goal.threshold;
+    }
+
+    function goalsMetCount(game) {
+      return GOALS.reduce((n, g) => {
+        const m = metGoal(game, g);
+        return m === true ? n+1 : n;
+      }, 0);
+    }
+
+    // ── CSS variable helpers ──────────────────────────────────────────────────
+    const cs = getComputedStyle(document.documentElement);
+    const C = {
+      purple:      cs.getPropertyValue('--purple').trim(),
+      purpleLight: cs.getPropertyValue('--purple-light').trim(),
+      pass:        cs.getPropertyValue('--pass').trim(),
+      passBg:      cs.getPropertyValue('--pass-bg').trim(),
+      fail:        cs.getPropertyValue('--fail').trim(),
+      failBg:      cs.getPropertyValue('--fail-bg').trim(),
+      border:      cs.getPropertyValue('--border').trim(),
+      text:        cs.getPropertyValue('--text').trim(),
+      muted:       cs.getPropertyValue('--text-muted').trim(),
+      bg:          cs.getPropertyValue('--bg').trim(),
+    };
+
+    // ── Canvas chart utilities ────────────────────────────────────────────────
+    function drawLineChart(canvasId, datasets, labels, opts = {}) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.parentElement.clientWidth - 40;
+      const H = canvas.height || 180;
+      canvas.width  = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width  = W + 'px';
+      canvas.style.height = H + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const pad = { top: 16, right: 16, bottom: 32, left: 40 };
+      const cw = W - pad.left - pad.right;
+      const ch = H - pad.top  - pad.bottom;
+
+      // y range
+      const allVals = datasets.flatMap(d => d.data.filter(v=>v!==null));
+      let yMin = opts.yMin ?? Math.max(0, Math.floor((Math.min(...allVals) - 10) / 10) * 10);
+      let yMax = opts.yMax ?? Math.ceil((Math.max(...allVals) + 10) / 10) * 10;
+      if (yMin === yMax) { yMin -= 10; yMax += 10; }
+
+      const xScale = i => pad.left + (labels.length > 1 ? i / (labels.length-1) * cw : cw/2);
+      const yScale = v => pad.top + ch - ((v - yMin) / (yMax - yMin)) * ch;
+
+      // grid lines
+      ctx.strokeStyle = C.border;
+      ctx.lineWidth = 1;
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const y = pad.top + (i / steps) * ch;
+        const val = yMax - (i / steps) * (yMax - yMin);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + cw, y); ctx.stroke();
+        ctx.fillStyle = C.muted; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(opts.isCount ? Math.round(val) : val.toFixed(0) + (opts.noPercent ? '' : '%'), pad.left - 5, y + 3);
+      }
+
+      // goal line
+      if (opts.threshold !== undefined) {
+        const ty = yScale(opts.threshold);
+        ctx.save();
+        ctx.strokeStyle = C.purple;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(pad.left, ty); ctx.lineTo(pad.left + cw, ty); ctx.stroke();
+        ctx.restore();
+      }
+
+      // x labels
+      ctx.fillStyle = C.muted; ctx.font = '9px DM Sans, sans-serif'; ctx.textAlign = 'center';
+      labels.forEach((lbl, i) => {
+        if (labels.length <= 15 || i % Math.ceil(labels.length / 10) === 0)
+          ctx.fillText(lbl, xScale(i), H - pad.bottom + 14);
+      });
+
+      // datasets
+      datasets.forEach(ds => {
+        const pts = ds.data.map((v,i) => v !== null ? { x: xScale(i), y: yScale(v), v } : null);
+
+        // fill area
+        if (ds.fill) {
+          ctx.save();
+          ctx.beginPath();
+          let started = false;
+          pts.forEach((p, i) => {
+            if (!p) return;
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+          });
+          const last = pts.filter(Boolean).pop();
+          const first = pts.find(Boolean);
+          if (last && first) {
+            ctx.lineTo(last.x, pad.top + ch);
+            ctx.lineTo(first.x, pad.top + ch);
+            ctx.closePath();
+          }
+          ctx.fillStyle = ds.fillColor || C.purpleLight;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // line
+        ctx.save();
+        ctx.strokeStyle = ds.color;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        let started = false;
+        pts.forEach(p => {
+          if (!p) { started = false; return; }
+          if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // dots
+        pts.forEach(p => {
+          if (!p) return;
+          const met = opts.threshold !== undefined
+            ? (opts.higherBetter !== false ? p.v >= opts.threshold : p.v <= opts.threshold)
+            : true;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = opts.threshold !== undefined ? (met ? C.pass : C.fail) : ds.color;
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+      });
+    }
+
+    function drawBarChart(canvasId, labels, values, colors, opts = {}) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.parentElement.clientWidth - 40;
+      const H = canvas.height || 200;
+      canvas.width  = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width  = W + 'px';
+      canvas.style.height = H + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const pad = { top: 16, right: 16, bottom: 60, left: 40 };
+      const cw = W - pad.left - pad.right;
+      const ch = H - pad.top - pad.bottom;
+      const yMax = opts.yMax || 100;
+
+      // grid
+      ctx.strokeStyle = C.border; ctx.lineWidth = 1;
+      [0, 25, 50, 75, 100].filter(v=>v<=yMax).forEach(v => {
+        const y = pad.top + ch - (v / yMax) * ch;
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + cw, y); ctx.stroke();
+        ctx.fillStyle = C.muted; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(opts.noPercent ? v : v + '%', pad.left - 5, y + 3);
+      });
+
+      const bw = Math.min(48, cw / labels.length - 8);
+      const gap = cw / labels.length;
+
+      labels.forEach((lbl, i) => {
+        const x = pad.left + i * gap + gap/2 - bw/2;
+        const barH = (values[i] / yMax) * ch;
+        const y = pad.top + ch - barH;
+
+        // bar
+        ctx.fillStyle = colors[i] || C.purple;
+        ctx.beginPath();
+        const r = 4;
+        ctx.moveTo(x + r, y); ctx.lineTo(x + bw - r, y);
+        ctx.quadraticCurveTo(x + bw, y, x + bw, y + r);
+        ctx.lineTo(x + bw, y + barH); ctx.lineTo(x, y + barH);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath(); ctx.fill();
+
+        // value label
+        ctx.fillStyle = C.text; ctx.font = 'bold 11px DM Sans, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(opts.noPercent ? values[i] : values[i] + '%', x + bw/2, y - 5);
+
+        // x label (wrap at spaces)
+        ctx.fillStyle = C.muted; ctx.font = '10px DM Sans, sans-serif';
+        const words = lbl.split(' ');
+        if (words.length === 1) {
+          ctx.fillText(lbl, x + bw/2, pad.top + ch + 16);
+        } else {
+          ctx.fillText(words.slice(0, Math.ceil(words.length/2)).join(' '), x + bw/2, pad.top + ch + 14);
+          ctx.fillText(words.slice(Math.ceil(words.length/2)).join(' '),    x + bw/2, pad.top + ch + 26);
+        }
+      });
+    }
+
+    function drawGroupedBar(canvasId, labels, group1, group2, color1, color2, opts = {}) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.parentElement.clientWidth - 40;
+      const H = canvas.height || 120;
+      canvas.width  = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width  = W + 'px';
+      canvas.style.height = H + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const pad = { top: 24, right: 80, bottom: 20, left: 16 };
+      const cw = W - pad.left - pad.right;
+      const ch = H - pad.top - pad.bottom;
+      const yMax = opts.yMax || 6;
+      const xScale = v => pad.left + (v / yMax) * cw;
+
+      const bh = Math.min(28, (ch / labels.length - 6));
+      const gap = ch / labels.length;
+
+      labels.forEach((lbl, i) => {
+        const y = pad.top + i * gap + gap/2;
+        const v1 = group1[i], v2 = group2[i];
+
+        // bar 1 (wins)
+        ctx.fillStyle = color1;
+        const w1 = (v1 / yMax) * cw;
+        ctx.beginPath();
+        ctx.roundRect(pad.left, y - bh/2 - 1, w1, bh/2, 3);
+        ctx.fill();
+
+        // bar 2 (losses)
+        ctx.fillStyle = color2;
+        const w2 = (v2 / yMax) * cw;
+        ctx.beginPath();
+        ctx.roundRect(pad.left, y + 1, w2, bh/2, 3);
+        ctx.fill();
+
+        // values
+        ctx.fillStyle = C.text; ctx.font = 'bold 11px DM Sans, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(opts.noPercent ? v1.toFixed(1) : v1.toFixed(1)+'%', pad.left + w1 + 4, y - 1);
+        ctx.fillStyle = C.muted;
+        ctx.fillText(opts.noPercent ? v2.toFixed(1) : v2.toFixed(1)+'%', pad.left + w2 + 4, y + bh/2 + 3);
+
+        // label
+        ctx.fillStyle = C.muted; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(lbl, W - pad.right + 4 + 76, y + 4);
+      });
+
+      // legend
+      ctx.fillStyle = color1; ctx.beginPath(); ctx.roundRect(pad.left, 6, 12, 8, 2); ctx.fill();
+      ctx.fillStyle = C.text; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('Wins', pad.left + 16, 14);
+      ctx.fillStyle = color2; ctx.beginPath(); ctx.roundRect(pad.left + 50, 6, 12, 8, 2); ctx.fill();
+      ctx.fillStyle = C.muted; ctx.fillText('Losses', pad.left + 66, 14);
+    }
+
+    // ── Build OVERVIEW tab ────────────────────────────────────────────────────
+    function buildOverview() {
+      const totalGoals = played.length * GOALS.length;
+      const metTotal   = played.reduce((n,g) => n + goalsMetCount(g), 0);
+      const winPct     = pct(wins.length, played.length);
+
+      const cards = [
+        { label: 'Games Played', val: played.length, cls: 'purple' },
+        { label: 'Wins',         val: wins.length,   cls: 'good' },
+        { label: 'Losses',       val: losses.length, cls: 'bad' },
+        { label: 'Win %',        val: winPct + '%',  cls: winPct >= 50 ? 'good' : 'bad' },
+        { label: 'Goals Met',    val: metTotal,       cls: 'purple', sub: `of ${totalGoals} total (${pct(metTotal, totalGoals)}%)` },
+        { label: 'Avg Goals / Game', val: played.length ? (metTotal/played.length).toFixed(1) : '—', cls: 'purple', sub: 'out of 6' },
+      ];
+
+      document.getElementById('overview-cards').innerHTML = cards.map(c => `
+        <div class="sum-card">
+          <div class="sum-card-label">${c.label}</div>
+          <div class="sum-card-val ${c.cls}">${c.val}</div>
+          ${c.sub ? `<div class="sum-card-sub">${c.sub}</div>` : ''}
+        </div>
+      `).join('');
+
+      // goals per game bar chart
+      setTimeout(() => {
+        const labels = played.map((g,i) => `G${GAMES.indexOf(g)+1}`);
+        const values = played.map(goalsMetCount);
+        const colors = played.map(g => {
+          const w = g.furman_score !== null && g.opp_score !== null && g.furman_score > g.opp_score;
+          const l = g.furman_score !== null && g.opp_score !== null && g.furman_score < g.opp_score;
+          return w ? C.pass : l ? C.fail : C.purple;
+        });
+        drawBarChart('chart-goals-per-game', labels, values, colors, { yMax: 6, noPercent: true });
+
+        // offensive goal rates
+        const offGoals = GOALS.filter(g => ['quality_pa_pct','leadoff_ob_pct'].includes(g.key));
+        const offLabels = ['Quality PA', 'Leadoff OB', '2-Strike', 'RISP'];
+        const offKeys   = ['quality_pa_pct','leadoff_ob_pct','two_strike_pct','risp_pct'];
+        const offThresh = [50, 57, null, null];
+        const offVals = offKeys.map((k,i) => {
+          const vals = played.filter(g=>g[k]!==null).map(g=>g[k]);
+          return vals.length ? Math.round(avg(vals)) : 0;
+        });
+        const offColors = offVals.map((v,i) => offThresh[i] !== null ? (v >= offThresh[i] ? C.pass : C.fail) : C.purple);
+        drawBarChart('chart-off-rates', offLabels, offVals, offColors, { yMax: 100 });
+
+        // defensive + pitching goal rates
+        const defLabels = ['1st Pitch Str', 'Strike %', 'Leadoff Outs', '1-2-3 Inn'];
+        const defKeys   = ['first_pitch_strike_pct','strike_pct','leadoff_outs','innings_123'];
+        const defThresh = [70, 65, 5, 4];
+        const defMaxes  = [100, 100, 7, 7];
+        const defVals = defKeys.map((k,i) => {
+          const vals = played.filter(g=>g[k]!==null).map(g=>g[k]);
+          if (!vals.length) return 0;
+          if (i < 2) return Math.round(avg(vals));
+          return Math.round(avg(vals) / defMaxes[i] * 100);
+        });
+        const defColors = defVals.map((v,i) => {
+          const rawAvg = avg(played.filter(g=>g[defKeys[i]]!==null).map(g=>g[defKeys[i]]));
+          return rawAvg !== null ? (rawAvg >= defThresh[i] ? C.pass : C.fail) : C.purple;
+        });
+        drawBarChart('chart-def-rates', defLabels, defVals, defColors, { yMax: 100 });
+      }, 50);
+    }
+
+    // ── Build TRENDS tab ──────────────────────────────────────────────────────
+    function buildTrends() {
+      setTimeout(() => {
+        const labels = played.map((g,i) => `G${GAMES.indexOf(g)+1}`);
+        const configs = [
+          { id: 'chart-quality-pa',    key: 'quality_pa_pct',        threshold: 50,  yMax: 100 },
+          { id: 'chart-leadoff-ob',    key: 'leadoff_ob_pct',         threshold: 57,  yMax: 100 },
+          { id: 'chart-two-strike',    key: 'two_strike_pct',         threshold: null, yMax: 100 },
+          { id: 'chart-risp',          key: 'risp_pct',               threshold: null, yMax: 100 },
+          { id: 'chart-fps',           key: 'first_pitch_strike_pct', threshold: 70,  yMax: 100 },
+          { id: 'chart-strike',        key: 'strike_pct',             threshold: 65,  yMax: 100 },
+          { id: 'chart-leadoff-outs',  key: 'leadoff_outs',           threshold: 5,   yMax: 10,  isCount: true, noPercent: true },
+          { id: 'chart-innings123',    key: 'innings_123',            threshold: 4,   yMax: 9,   isCount: true, noPercent: true },
+        ];
+        configs.forEach(cfg => {
+          const data = played.map(g => g[cfg.key] !== null && g[cfg.key] !== undefined ? g[cfg.key] : null);
+          drawLineChart(cfg.id, [{ data, color: C.purple, fill: true, fillColor: 'rgba(88,44,131,0.08)' }], labels, {
+            threshold: cfg.threshold, yMax: cfg.yMax, yMin: 0,
+            isCount: cfg.isCount, noPercent: cfg.noPercent
+          });
+        });
+      }, 50);
+    }
+
+    // ── Build GOAL TRACKER tab ────────────────────────────────────────────────
+    function buildGoalTracker() {
+      const extraGoals = [
+        { key: 'two_strike_pct', label: '2-Strike Wins',  threshold: null, isCount: false },
+        { key: 'risp_pct',       label: 'RISP Success',   threshold: null, isCount: false },
+      ];
+      const allTracked = [...GOALS, ...extraGoals];
+
+      const grid = document.getElementById('goal-tracker-grid');
+      grid.innerHTML = allTracked.map(goal => {
+        const gamesWithData = played.filter(g => g[goal.key] !== null && g[goal.key] !== undefined);
+        const metCount = goal.threshold !== null
+          ? gamesWithData.filter(g => goal.higherBetter ? g[goal.key] >= goal.threshold : g[goal.key] <= goal.threshold).length
+          : null;
+        const metPct = metCount !== null ? pct(metCount, gamesWithData.length) : null;
+        const seasonAvg = gamesWithData.length ? avg(gamesWithData.map(g=>g[goal.key])) : null;
+
+        const dots = played.map((g, i) => {
+          const v = g[goal.key];
+          const gameNum = GAMES.indexOf(g) + 1;
+          const isWin = g.furman_score !== null && g.opp_score !== null && g.furman_score > g.opp_score;
+          if (v === null || v === undefined) return `<div class="goal-dot na" title="G${gameNum}">—<div class="goal-dot-tooltip">G${gameNum}: No data</div></div>`;
+          const met = goal.threshold !== null ? (goal.higherBetter ? v >= goal.threshold : v <= goal.threshold) : true;
+          const display = goal.isCount ? v : Math.round(v);
+          const label = goal.threshold !== null ? (met ? '✓' : '✗') : '·';
+          const cls   = goal.threshold !== null ? (met ? 'met' : 'miss') : 'met';
+          const tooltip = goal.isCount
+            ? `G${gameNum} (${isWin?'W':'L'}): ${v}`
+            : `G${gameNum} (${isWin?'W':'L'}): ${v.toFixed(1)}%`;
+          return `<div class="goal-dot ${cls}"><span>${label}</span><div class="goal-dot-tooltip">${tooltip}</div></div>`;
+        }).join('');
+
+        const pctClass = metPct !== null ? (metPct >= 60 ? 'good' : 'bad') : '';
+        const pctDisplay = metPct !== null ? metPct + '%' : (seasonAvg !== null ? seasonAvg.toFixed(1) + (goal.isCount?'':' avg') : '—');
+        const subLabel = goal.threshold !== null
+          ? `Goal: ${goal.higherBetter?'≥':'≤'}${goal.threshold}${goal.isCount?'':'%'} · ${metCount}/${gamesWithData.length} games met`
+          : `No goal · Season avg: ${seasonAvg !== null ? seasonAvg.toFixed(1) + (goal.isCount?'':'%') : '—'}`;
+
+        return `<div class="goal-tracker-card">
+          <div class="goal-stat-header">
+            <div>
+              <div class="goal-stat-name">${goal.label}</div>
+              <div style="font-size:0.67rem;color:var(--text-muted);margin-top:2px">${subLabel}</div>
+            </div>
+            <div class="goal-stat-pct ${pctClass}">${pctDisplay}</div>
+          </div>
+          <div class="goal-dots">${dots}</div>
+          <div class="goal-legend">
+            <span><span class="goal-legend-dot" style="background:var(--pass-bg);border:1px solid var(--pass)"></span>Met</span>
+            <span><span class="goal-legend-dot" style="background:var(--fail-bg);border:1px solid var(--fail)"></span>Missed</span>
+            <span style="font-size:0.62rem">Hover a dot for details</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ── Build WIN/LOSS tab ────────────────────────────────────────────────────
+    function buildWinLoss() {
+      const wAvg = k => avg(wins.filter(g=>g[k]!==null).map(g=>g[k]));
+      const lAvg = k => avg(losses.filter(g=>g[k]!==null).map(g=>g[k]));
+
+      const wGoals = wins.length  ? avg(wins.map(goalsMetCount))   : 0;
+      const lGoals = losses.length ? avg(losses.map(goalsMetCount)) : 0;
+
+      // summary
+      document.getElementById('wl-summary-cards').innerHTML = `
+        <div class="sum-card"><div class="sum-card-label">Wins</div><div class="sum-card-val good">${wins.length}</div><div class="sum-card-sub">Avg ${wGoals.toFixed(1)} goals met</div></div>
+        <div class="sum-card"><div class="sum-card-label">Losses</div><div class="sum-card-val bad">${losses.length}</div><div class="sum-card-sub">Avg ${lGoals.toFixed(1)} goals met</div></div>
+        <div class="sum-card"><div class="sum-card-label">Win %</div><div class="sum-card-val ${pct(wins.length,played.length)>=50?'good':'bad'}">${pct(wins.length,played.length)}%</div></div>
+      `;
+
+      const stats = [
+        { label: 'Quality PA %',       key: 'quality_pa_pct',        pct: true,  higherBetter: true },
+        { label: 'Leadoff OB %',        key: 'leadoff_ob_pct',         pct: true,  higherBetter: true },
+        { label: '2-Strike %',          key: 'two_strike_pct',         pct: true,  higherBetter: true },
+        { label: 'RISP %',              key: 'risp_pct',               pct: true,  higherBetter: true },
+        { label: '1st Pitch Strike %',  key: 'first_pitch_strike_pct', pct: true,  higherBetter: true },
+        { label: 'Strike %',            key: 'strike_pct',             pct: true,  higherBetter: true },
+        { label: 'Leadoff Outs',        key: 'leadoff_outs',           pct: false, higherBetter: true },
+        { label: '1-2-3 Innings',       key: 'innings_123',            pct: false, higherBetter: true },
+      ];
+
+      document.getElementById('wl-table-body').innerHTML = stats.map(s => {
+        const wa = wAvg(s.key), la = lAvg(s.key);
+        const wFmt = wa !== null ? (s.pct ? wa.toFixed(1)+'%' : wa.toFixed(1)) : '—';
+        const lFmt = la !== null ? (s.pct ? la.toFixed(1)+'%' : la.toFixed(1)) : '—';
+        let wCls = 'neutral', lCls = 'neutral';
+        if (wa !== null && la !== null) {
+          const wBetter = s.higherBetter ? wa > la : wa < la;
+          wCls = wBetter ? 'win-better' : 'loss-better';
+          lCls = wBetter ? 'loss-better' : 'win-better';
+        }
+        return `<tr>
+          <td class="wl-val r ${wCls}">${wFmt}</td>
+          <td class="wl-center wl-stat-name">${s.label}</td>
+          <td class="wl-val l ${lCls}">${lFmt}</td>
+        </tr>`;
+      }).join('');
+
+      // grouped bar chart
+      setTimeout(() => {
+        const labels = stats.map(s => s.label);
+        const wVals  = stats.map(s => { const v = wAvg(s.key); return v !== null ? parseFloat(v.toFixed(1)) : 0; });
+        const lVals  = stats.map(s => { const v = lAvg(s.key); return v !== null ? parseFloat(v.toFixed(1)) : 0; });
+        drawGroupedBar('chart-wl-goals', labels, wVals, lVals, C.pass, C.fail, { yMax: 100 });
+      }, 50);
+    }
+
+    // ── Tab switching ─────────────────────────────────────────────────────────
+    let builtTabs = { overview: false, trends: false, goals: false, winloss: false };
+
+    function buildTab(name) {
+      if (builtTabs[name]) return;
+      builtTabs[name] = true;
+      if (name === 'overview') buildOverview();
+      if (name === 'trends')   buildTrends();
+      if (name === 'goals')    buildGoalTracker();
+      if (name === 'winloss')  buildWinLoss();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        document.getElementById('tab-' + tab).classList.add('active');
+        buildTab(tab);
+      });
+    });
+
+    // Build first tab on load (or a placeholder until a game has been played)
+    if (!played.length) {
+      document.querySelector('.tab-bar').style.display = 'none';
+      document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+      document.querySelector('.section-label').insertAdjacentHTML('afterend',
+        '<div class="score-placeholder" style="padding:3rem 1rem;font-size:0.95rem;">Season analytics will show up here after the first game is entered.</div>');
+    } else {
+      buildTab('overview');
+    }
+  </script>
+</body>
+</html>
